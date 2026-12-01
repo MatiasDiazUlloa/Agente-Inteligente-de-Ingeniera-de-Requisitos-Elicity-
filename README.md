@@ -10,7 +10,7 @@ El notebook contiene ocho celdas de código, precedidas por una celda introducto
 
 ```mermaid
 flowchart TD
-    A["PDF en Drive: Bibliografia_RAG"] --> B["pypdf: extracción por página"]
+    A["PDF en Drive: fuentes_pdf"] --> B["pypdf: extracción por página"]
     B --> C["Limpieza y fragmentos<br/>1500 caracteres / 200 de solapamiento"]
     C --> D["BAAI/bge-m3<br/>embeddings locales"]
     D --> E[("ChromaDB persistente<br/>coseno, Google Drive")]
@@ -70,7 +70,7 @@ El notebook usa `google-generativeai`, que está descontinuado por Google y pued
 
 1. Abre `Agente_inteligente_(_IA).ipynb` en Google Colab.
 2. En **Secretos** de Colab, crea `GEMINI_API_KEY` y habilita **Acceso al notebook**.
-3. En Google Drive, crea `Mi unidad/Bibliografia_RAG`.
+3. En Google Drive, crea `Mi unidad/fuentes_pdf`.
 4. Extrae el ZIP en tu computador y sube a esa carpeta los PDF que quieras incluir; no subas el ZIP comprimido. El notebook lee todos los archivos `.pdf` de la carpeta. Si la carpeta no existe, la celda de carga intenta crearla.
 5. Si es posible, selecciona una GPU T4 en **Entorno de ejecución → Cambiar tipo de entorno de ejecución**.
 6. Ejecuta las celdas en orden. La primera indexación descarga `BAAI/bge-m3`, procesa los PDF y guarda el índice en `Mi unidad/chroma_db_v2`.
@@ -79,7 +79,7 @@ El notebook usa `google-generativeai`, que está descontinuado por Google y pued
 Rutas predeterminadas:
 
 ```text
-/content/drive/MyDrive/Bibliografia_RAG  # PDF de entrada
+/content/drive/MyDrive/fuentes_pdf      # PDF de entrada
 /content/drive/MyDrive/chroma_db_v2      # índice vectorial persistente
 ```
 
@@ -94,7 +94,7 @@ Los valores principales se encuentran en la celda 2:
 | `MODELO_LLM` | `gemini-3.8-flash` | Modelo generativo; cámbialo si no está disponible para tu cuenta |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | Modelo local de embeddings |
 | `MAX_SEQ_TOKENS` | `512` | Longitud máxima configurada para los embeddings |
-| `DIRECTORIO_PDF` | `/content/drive/MyDrive/Bibliografia_RAG` | Carpeta de Drive desde la que se leen los PDF |
+| `DIRECTORIO_PDF` | `/content/drive/MyDrive/fuentes_pdf` | Carpeta de Drive desde la que se leen los PDF |
 | `RUTA_DB` | `/content/drive/MyDrive/chroma_db_v2` | Directorio de ChromaDB |
 | `TAM_CHUNK` / `SOLAPAMIENTO` | `1500` / `200` | Caracteres por fragmento y solapamiento |
 | `K_FINAL` | `5` | Máximo de fragmentos recuperados por consulta |
@@ -108,7 +108,7 @@ El archivo de marca `indice_completo.json` evita reconstruir el índice cuando d
 
 | Síntoma | Acción |
 |---|---|
-| `No hay fragmentos` o no se encuentran PDF | Confirma que los PDF estén descomprimidos dentro de `Mi unidad/Bibliografia_RAG` y vuelve a ejecutar desde la celda 4 |
+| `No hay fragmentos` o no se encuentran PDF | Confirma que los PDF estén descomprimidos dentro de `Mi unidad/fuentes_pdf` y vuelve a ejecutar desde la celda 4 |
 | Error al leer un archivo | Comprueba que sea un PDF legible y que contenga una capa de texto; el notebook no aplica OCR |
 | Error `404` de Gemini | Configura en `MODELO_LLM` un modelo permitido para tu clave y región; ejecuta de nuevo las celdas 2, 3 y 8 |
 | `CUDA out of memory` | Reduce `TAM_LOTE_GPU` a `8`; si es necesario, cambia a CPU desactivando el runtime GPU |
