@@ -1,58 +1,168 @@
-🤖 Elicity — Agente Consultor RAG para Ingeniería de RequisitosAgente inteligente basado en arquitectura Retrieval-Augmented Generation (RAG) diseñado para liderar la fase inicial de elicitación de requisitos de software.Actúa como puente entre clientes no técnicos y equipos de desarrollo, transformando ideas vagas en especificaciones arquitectónicas fundamentadas en estándares internacionales (ISO/IEC/IEEE 29148) y literatura clásica de ingeniería de software, con trazabilidad exacta de citas bibliográficas y salida por voz.Desarrollado como apoyo metodológico para proyectos de Ingeniería de Software I en la carrera de Ingeniería Civil en Informática y Telecomunicaciones (Universidad Finis Terrae).📋 Tabla de ContenidosArquitectura y Flujo del SistemaStack TecnológicoBase de Conocimiento (Fuentes Indexadas)Estructura del Proyecto y Google DriveInstalación y UsoParámetros de ConfiguraciónEjemplo de InteracciónSolución de ProblemasEquipo y Contexto Académico🏗️ Arquitectura y Flujo del SistemaEl proyecto está estructurado como un pipeline autocontenido de 8 celdas en Google Colab con persistencia en Google Drive:flowchart TD
-    subgraph Ingesta ["1. Pipeline de Indexación Offline (Celdas 4 - 6)"]
-        A[("Google Drive\n/MyDrive/fuentes_pdf\n(9 documentos / 4.032 págs)")] -->|pypdf + Regex| B["1. Ingesta y Limpieza\n(por página)"]
-        B -->|1500 chars / 200 overlap| C["2. Fragmentación Semántica\n(Respeta fin de oración)"]
-        C -->|BAAI/bge-m3 en GPU FP16| D[("3-4. ChromaDB Persistente\n/MyDrive/chroma_db_v2")]
-    end
+Elicity — agente consultor RAG para ingeniería de requisitos
 
-    subgraph Inferencia ["2. Ciclo Conversacional Online (Celdas 7 - 8)"]
-        E["Input del Cliente"] -->|Últimos 3 mensajes| F["Embedding de Consulta"]
-        F -->|Similitud Coseno Top-5| D
-        D -->|Fragmentos Numerados| G["5. Prompt Aumentado + Historial"]
-        G -->|Gemini API + Backoff| H["Respuesta del Consultor"]
-        H --> I["Auditoría Regex de Citas [n]"]
-        H --> J["6. Síntesis de Voz (gTTS)"]
-    end
-Ingesta y Limpieza (pypdf + Regex — Celda 4): Extrae texto página por página desde los 9 libros y guías de referencia en PDF (4.032 páginas en total), eliminando ruido tipográfico, caracteres nulos (\x00, \xa0) y uniendo palabras cortadas por guiones y saltos de línea.Fragmentación Semántica (Chunking — Celda 5): Divide el contenido en bloques de 1500 caracteres (~400 tokens) con solapamiento de 200 caracteres, respetando límites de oraciones (. ) y almacenando metadatos exactos de archivo y número de página.Vectorización local en GPU (BAAI/bge-m3 — Celda 6): Genera embeddings multilingües de ventana larga (512 tokens) acelerados por CUDA (FP16) en lotes de 16 y audita estadísticamente (mediana, p95 y máximo) que los fragmentos no sufran truncamiento.Almacenamiento vectorial persistente (ChromaDB — Celda 6): Guarda la colección (conocimiento_software) con similitud coseno en Google Drive junto a un archivo de control (indice_completo.json) para evitar volver a procesar los PDF en ejecuciones posteriores.Elicitación Guiada y Validación de Citas (Gemini API — Celdas 3, 7 y 8):Opera en dos fases estrictas: Descubrimiento de negocio (2 a 3 preguntas no técnicas enfocadas en Outcome, Stakeholders y proceso actual) y Traducción técnica (al menos dos propuestas de diseño arquitectónico fundamentadas).Mantiene una ventana deslizante de memoria limpia (MAX_MENSAJES_HISTORIAL = 12), inyecta los top-5 fragmentos recuperados y audita mediante expresiones regulares que el modelo cite únicamente fuentes reales ([1], [2], ...), mapeando cada índice al libro y página correspondiente.Feedback Multimodal (gTTS — Celda 8): Limpia el formato Markdown y las referencias numéricas de la respuesta y sintetiza audio en español directamente en la interfaz del notebook.🛠️ Stack TecnológicoLenguaje: Python 3LLM & Generación: Google Generative AI (gemini-3.8-flash / gemini-2.5-flash, temperature=0.2, top_p=0.95 con reintentos y retroceso exponencial ante errores 429 / 500 / 503)Embeddings: BAAI/bge-m3 (sentence-transformers, PyTorch con soporte CUDA FP16)Base de Datos Vectorial: ChromaDB (PersistentClient, espacio hnsw:space = cosine)Procesamiento de Documentos: pypdf + expresiones regulares (re)Texto a Voz (TTS): gTTS (lang="es", tld="com.mx") + IPython.display.AudioEntorno: Google Colab (GPU T4) + Google Drive📚 Base de Conocimiento (Fuentes Indexadas)El sistema indexa 9 documentos especializados (4.032 páginas) alojados en Google Drive (/MyDrive/fuentes_pdf). Por derechos de autor y límites de tamaño de GitHub, los archivos PDF no se incluyen en este repositorio, pero corresponden a la siguiente bibliografía exacta:#Archivo Fuente en Drive (.pdf)Obra / Referencia Bibliográfica1writing-effective-use-cases-18-printnbsped-0201702258-9780201702255_compress.pdfAlistair Cockburn — Writing Effective Use Cases (Addison-Wesley)2Software Engineering 9th ed (intro txt) - I_ Sommerville (Pearson, 2011).pdfIan Sommerville — Software Engineering (9.ª ed., Pearson, 2011)3ingenieria-de-software-ian-sommerville-7a-edicion_compress.pdfIan Sommerville — Ingeniería del Software (7.ª ed.)4_OceanofPDF.com_User_Story_Mapping_-_Jeff_Patton_Peter_Economy_Editor.pdfJeff Patton — User Story Mapping (O'Reilly)5axel-requirements-engineering_compress.pdfAxel van Lamsweerde — Requirements Engineering: From System Goals to UML Models to Software Specifications6exploring-requirements-quality-before-design_compress.pdfDonald C. Gause & Gerald M. Weinberg — Exploring Requirements: Quality Before Design7IAASB-2023-2024-Handbook-Volume-1.pdfIAASB — Handbook of International Quality Management, Auditing, Review, Other Assurance, and Related Services Pronouncements (2023–2024, Vol. 1)8La+elicitación+de+requisitos+en+el+contexto+de+un+proyecto+software.pdfApunte técnico: La elicitación de requisitos en el contexto de un proyecto software901 - casos de uso.pdfMaterial docente: Casos de usoNota técnica: En la Celda 2 (NOMBRES_LIBROS), los 6 libros principales tienen asignado un alias editorial limpio para las citas, mientras que los 3 restantes usan automáticamente el nombre del archivo sin la extensión .pdf.📂 Estructura del Proyecto y Google DriveEn este Repositorio (GitHub)├── Agente_RAG_corregido_equipo.ipynb   # Notebook principal (pipeline completo en 8 celdas)
-└── README.md                           # Documentación del proyecto
-En Google Drive (Requerido para ejecución)Mi unidad (MyDrive)/
-├── fuentes_pdf/                  # Colocar aquí los 9 PDFs sueltos (descomprimidos)
-│   ├── writing-effective-use-cases-18-printnbsped-0201702258-9780201702255_compress.pdf
-│   ├── Software Engineering 9th ed (intro txt) - I_ Sommerville (Pearson, 2011).pdf
-│   ├── ingenieria-de-software-ian-sommerville-7a-edicion_compress.pdf
-│   ├── _OceanofPDF.com_User_Story_Mapping_-_Jeff_Patton_Peter_Economy_Editor.pdf
-│   ├── axel-requirements-engineering_compress.pdf
-│   ├── exploring-requirements-quality-before-design_compress.pdf
-│   ├── IAASB-2023-2024-Handbook-Volume-1.pdf
-│   ├── La+elicitación+de+requisitos+en+el+contexto+de+un+proyecto+software.pdf
-│   └── 01 - casos de uso.pdf
-└── chroma_db_v2/                 # Generada automáticamente tras la 1.ª indexación
-    ├── chroma.sqlite3
-    └── indice_completo.json      # Marca de integridad del modelo y chunks
-🚀 Instalación y Uso1. Requisitos PreviosCuenta de Google con acceso a Google Colab (entorno con GPU T4).Una clave API activa de Google AI Studio (Gemini).Los 9 archivos .pdf de referencia alojados directamente (sin comprimir) en /MyDrive/fuentes_pdf.2. Configuración de CredencialesAbre el cuaderno en Google Colab.Ve al panel izquierdo Secretos (ícono de llave 🔑).Crea un secreto llamado GEMINI_API_KEY con tu clave y activa el interruptor Acceso al notebook (Notebook access).3. EjecuciónActiva la aceleración por hardware: Entorno de ejecución → Cambiar tipo de entorno de ejecución → GPU T4.Ejecuta las celdas secuencialmente de arriba hacia abajo (Celda 1 a Celda 8):Primera ejecución: Montará Drive, leerá los 9 PDFs (4.032 páginas), calculará los embeddings en GPU (~2 GB de descarga inicial del modelo bge-m3) y guardará el índice en /MyDrive/chroma_db_v2.Ejecuciones siguientes: Detectará indice_completo.json, omitirá las Celdas 4 y 5 y cargará la base vectorial al instante.Reindexación: Si agregas nuevos PDF o cambias el modelo de embeddings, cambia REINDEXAR = True en la Celda 2.🔧 Parámetros de Configuración (Celda 2)ParámetroValor por DefectoDescripciónMODELO_LLM"gemini-3.8-flash"Modelo generativo de Gemini (usar "gemini-2.5-flash" si la API retorna 404).EMBEDDING_MODEL"BAAI/bge-m3"Modelo multilingüe de embeddings (ventana configurada a MAX_SEQ_TOKENS = 512).TAM_CHUNK1500Tamaño máximo de cada fragmento en caracteres (~400 tokens).SOLAPAMIENTO200Caracteres de solapamiento entre fragmentos consecutivos.K_FINAL5Número de fragmentos (Top-K) recuperados e inyectados por turno.TAM_LOTE_GPU16Tamaño de lote para vectorización en GPU (reducir a 8 en caso de OOM).MAX_MENSAJES_HISTORIAL12Límite de mensajes conservados en el historial conversacional limpio.REINDEXARFalseCambiar a True para reconstruir desde cero la base vectorial en Drive.💬 Ejemplo de Interacción📝 Ingresa la idea del cliente: Quiero una app para que mis clientes reserven horas en mi barbería porque por WhatsApp me desordeno mucho.
+Asistente conversacional educativo para la fase inicial de elicitación de requisitos. Ayuda a convertir ideas poco definidas en preguntas de descubrimiento y, cuando hay suficiente contexto, en una especificación inicial. El corpus bibliográfico se carga desde Google Drive; no es necesario mantener un archivo reglas_arquitectura.txt.
 
-Buscando en los libros (Retrieval)... 🔎
-Analizando solicitud... ⏳
+El proyecto se desarrolló como apoyo para trabajos de Ingeniería de Software  . Su instrucción de sistema pide un tono cercano durante la elicitación y respuestas técnicas más formales al elaborar especificaciones.
 
-==================================================
-👨‍💼 RESPUESTA DEL CONSULTOR:
-==================================================
-¡Hola! Qué buen proyecto tienes en mente. Mi objetivo en esta primera sesión es entender 
-a fondo cómo funciona tu negocio hoy para asegurarnos de que el software realmente te ahorre 
-tiempo y mejore la experiencia de tus clientes [1].
+Arquitectura
 
-Antes de pensar en pantallas o botones, me gustaría hacerte tres preguntas clave:
-1. ¿Cuál es el mayor problema que te genera hoy agendar por WhatsApp (por ejemplo, cruces 
-   de horario, clientes que no asisten o tiempo perdido respondiendo mensajes)? [2]
-2. Además de ti y tus clientes, ¿hay otros barberos o un recepcionista que necesiten gestionar 
-   su propia agenda dentro del sistema? [1]
-3. ¿Cómo manejas hoy los cambios o cancelaciones de última hora?
-==================================================
-📚 Fuentes citadas:
-  [1] Patton, User Story Mapping, p. 42
-  [2] Sommerville, Ingeniería del Software (7.ª ed.), p. 118
+El notebook contiene ocho celdas de código, precedidas por una celda introductoria:
+```mermaid
+flowchart TD
+    A["PDF en Drive: Bibliografia_RAG"] --> B["pypdf: extracción por página"]
+    B --> C["Limpieza y fragmentos<br/>1500 caracteres / 200 de solapamiento"]
+    C --> D["BAAI/bge-m3<br/>embeddings locales"]
+    D --> E[("ChromaDB persistente<br/>coseno, Google Drive")]
+    F["Consulta del usuario"] --> G["Embedding de consulta"]
+    G --> E
+    E --> H["Hasta 5 fragmentos recuperados"]
+    H --> I["Gemini: respuesta con referencias [n]"]
+    I --> J["Validación de índices citados"]
+    I --> K["gTTS: audio en español"]
+```
 
-🔊 Generando feedback por voz...
-[Reproductor de Audio: respuesta_consultor.mp3]
-⏱ Turno completo: 3.4s
-🛠️ Solución de ProblemasError / SíntomaCausa ProbableSoluciónAssertionError: No hay fragmentos... (Celda 6)La carpeta /MyDrive/fuentes_pdf está vacía o contiene un archivo .zip.Descomprime los .pdf directamente dentro de fuentes_pdf y ejecuta desde la Celda 4.Errno 2: No such file or directory (Celda 4)Latencia de sincronización FUSE de Google Drive tras subir archivos pesados.Espera 1 minuto, ve a Entorno de ejecución → Reiniciar sesión y ejecuta desde la Celda 1.404 Not Found en Celda 8El identificador en MODELO_LLM no está habilitado en tu cuenta/región.Cambia MODELO_LLM = "gemini-2.5-flash" en la Celda 2 y re-ejecuta Celdas 2, 3 y 8.CUDA out of memory (Celda 6)Saturación de VRAM en la GPU asignada.Reduce TAM_LOTE_GPU = 8 en la Celda 2 y vuelve a ejecutar la Celda 6.👥 Equipo y Contexto AcadémicoInstitución: Universidad Finis Terrae — Facultad de IngenieríaCarrera: Ingeniería Civil en Informática y TelecomunicacionesAsignatura: Ingeniería de Software IAutores:Integrante 1Integrante 2Integrante 3
+Componente
+Implementación en el notebook
+Modelo generativo
+Gemini API, configurado como gemini-3.8-flash
+Embeddings
+BAAI/bge-m3 con Sentence Transformers y PyTorch
+Ingesta
+Extracción de texto de PDF por página con pypdf; guarda archivo y número de página
+Fragmentación
+1.500 caracteres por fragmento y 200 caracteres de solapamiento; intenta respetar oraciones
+Ventana de embeddings
+512 tokens; el notebook informa si algún fragmento excede ese límite
+Almacén vectorial
+ChromaDB PersistentClient, colección conocimiento_software, métrica coseno
+Recuperación
+Vectores normalizados; hasta 5 fragmentos por consulta, sin umbral mínimo de relevancia
+Historial
+Conserva hasta 12 mensajes; la consulta de recuperación combina los últimos 3 mensajes del usuario
+Citas
+Numera fragmentos recuperados y muestra archivo y página del PDF. Comprueba que los números citados existan, pero no verifica que la afirmación esté realmente respaldada por la cita
+Voz
+gTTS en español, con IPython.display.Audio
+
+El notebook usa GPU CUDA si está disponible y cambia a FP16 en ese caso. Sin GPU puede ejecutarse en CPU, pero la indexación será más lenta. La GPU T4 es recomendable, no un requisito lógico del código.
+
+Bibliografía
+
+El ZIP proporcionado contiene nueve PDF. El inventario se realizó a partir de los nombres de archivo, no de la lectura de su contenido o metadatos:
+
+Archivo o nombre identificable
+Referencia indicada por el nombre
+writing-effective-use-cases-18-printnbsped-0201702258-9780201702255_compress.pdf
+Writing Effective Use Cases
+Software Engineering 9th ed (intro txt) - I_ Sommerville (Pearson, 2011).pdf
+Ian Sommerville, Software Engineering, 9.ª edición
+ingenieria-de-software-ian-sommerville-7a-edicion_compress.pdf
+Ian Sommerville, Ingeniería del software, 7.ª edición
+_OceanofPDF.com_User_Story_Mapping_-_Jeff_Patton_Peter_Economy_Editor.pdf
+Jeff Patton, User Story Mapping
+axel-requirements-engineering_compress.pdf
+Archivo titulado Requirements Engineering
+exploring-requirements-quality-before-design_compress.pdf
+Exploring Requirements: Quality Before Design
+IAASB-2023-2024-Handbook-Volume-1.pdf
+IAASB Handbook, volumen 1, 2023–2024
+Archivo titulado La elicitación de requisitos en el contexto de un proyecto software
+Material sobre elicitación de requisitos
+01 - casos de uso.pdf
+Material sobre casos de uso
+
+Los nombres bibliográficos son orientativos cuando el archivo no identifica claramente autor o edición. El total de páginas no se ha verificado. El notebook conserva la página del PDF y usa alias configurados en NOMBRES_LIBROS; para archivos no mapeados, cita el nombre del archivo. Revisa las referencias antes de incorporarlas a un informe académico. El inventario no confirma que todas las fuentes sean pertinentes para cada proyecto: se indexan todos los PDF que se suban a la carpeta.
+
+Los PDF y el ZIP no se guardan en este repositorio debido a su tamaño. Agrega únicamente los archivos que quieras consultar en la carpeta de Drive descrita a continuación.
+
+Requisitos
+
+Cuenta de Google con acceso a Colab y Drive.
+Clave de Gemini API agregada a los secretos de Colab como GEMINI_API_KEY, con acceso habilitado para el notebook. No incluyas claves en el código ni en Git.
+Espacio disponible en Drive para los PDF, el modelo de embeddings descargado y el índice de ChromaDB.
+Dependencias de requirements.txt: google-generativeai, gTTS, chromadb, pypdf y sentence-transformers. El notebook las instala al inicio.
+
+El notebook usa google-generativeai, que está descontinuado por Google y puede mostrar un aviso. Se conserva para corresponder con el código entregado; migrar a google-genai requiere cambiar y probar la integración. Si Gemini devuelve 404 para gemini-3.8-flash, cambia MODELO_LLM en la celda 2 por un identificador disponible para tu clave y región.
+
+Instalación y ejecución en Google Colab
+
+Abre Agente_inteligente_(_IA).ipynb en Google Colab.
+En Secretos de Colab, crea GEMINI_API_KEY y habilita Acceso al notebook.
+En Google Drive, crea Mi unidad/Bibliografia_RAG.
+Extrae el ZIP en tu computador y sube a esa carpeta los PDF que quieras incluir; no subas el ZIP comprimido. El notebook lee todos los archivos .pdf de la carpeta. Si la carpeta no existe, la celda de carga intenta crearla.
+Si es posible, selecciona una GPU T4 en Entorno de ejecución → Cambiar tipo de entorno de ejecución.
+Ejecuta las celdas en orden. La primera indexación descarga BAAI/bge-m3, procesa los PDF y guarda el índice en Mi unidad/chroma_db_v2.
+Escribe la idea del sistema cuando el agente la solicite. Escribe salir para terminar.
+
+Rutas predeterminadas:
+
+/content/drive/MyDrive/Bibliografia_RAG  # PDF de entrada
+/content/drive/MyDrive/chroma_db_v2      # índice vectorial persistente
+
+El índice requiere que los documentos tengan texto que pypdf pueda extraer. Los PDF escaneados sin capa de texto no se procesan con OCR y pueden no generar fragmentos.
+
+Configuración e indexación
+
+Los valores principales se encuentran en la celda 2:
+
+Parámetro
+Valor inicial
+Uso
+MODELO_LLM
+gemini-3.8-flash
+Modelo generativo; cámbialo si no está disponible para tu cuenta
+EMBEDDING_MODEL
+BAAI/bge-m3
+Modelo local de embeddings
+MAX_SEQ_TOKENS
+512
+Longitud máxima configurada para los embeddings
+DIRECTORIO_PDF
+/content/drive/MyDrive/Bibliografia_RAG
+Carpeta de Drive desde la que se leen los PDF
+RUTA_DB
+/content/drive/MyDrive/chroma_db_v2
+Directorio de ChromaDB
+TAM_CHUNK / SOLAPAMIENTO
+1500 / 200
+Caracteres por fragmento y solapamiento
+K_FINAL
+5
+Máximo de fragmentos recuperados por consulta
+TAM_LOTE_GPU
+16
+Lote para embeddings; redúcelo si CUDA se queda sin memoria
+MAX_MENSAJES_HISTORIAL
+12
+Mensajes de conversación conservados
+REINDEXAR
+False
+Actívalo para reconstruir el índice desde los PDF
+
+El archivo de marca indice_completo.json evita reconstruir el índice cuando detecta el mismo modelo de embeddings. No detecta automáticamente cambios en la carpeta de PDF ni en todos los parámetros. Cada vez que agregues, quites o reemplaces PDF, o cambies los parámetros de fragmentación, configura REINDEXAR = True y ejecuta el notebook desde arriba. Al terminar la reconstrucción, puedes dejarlo en False.
+
+Solución de problemas
+
+Síntoma
+Acción
+No hay fragmentos o no se encuentran PDF
+Confirma que los PDF estén descomprimidos dentro de Mi unidad/Bibliografia_RAG y vuelve a ejecutar desde la celda 4
+Error al leer un archivo
+Comprueba que sea un PDF legible y que contenga una capa de texto; el notebook no aplica OCR
+Error 404 de Gemini
+Configura en MODELO_LLM un modelo permitido para tu clave y región; ejecuta de nuevo las celdas 2, 3 y 8
+CUDA out of memory
+Reduce TAM_LOTE_GPU a 8; si es necesario, cambia a CPU desactivando el runtime GPU
+Se agregaron fuentes pero no aparecen en la búsqueda
+Establece REINDEXAR = True y reconstruye el índice
+No se genera audio
+Comprueba la conexión a internet; la respuesta de texto no depende de gTTS
+
+Estructura del repositorio
+
+.
+├── Agente_inteligente_(_IA).ipynb
+├── README.md
+└── requirements.txt
+
+El código y la documentación están en este repositorio; la carpeta de bibliografía y el índice vectorial se crean y mantienen en Google Drive.
